@@ -41,8 +41,15 @@ NuGet.Config
 # Others
 Thumbs.db
 Desktop.ini
+.DS_Store
 .vscode/
-.claude
+.claude/
+
+# Temp / backup artifacts
+*.tmp
+*.bak
+*.orig
+*.rej
 
 # data
 data/
