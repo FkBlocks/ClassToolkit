@@ -334,14 +334,10 @@ public partial class MainWindow
         bool pressedOnBall = _ballPressed;
         _ballPressed = false;
 
-        // 菜单若是被这次点击抢先自动关闭的（StaysOpen=false 的弹层会在按下/抢捕获时关掉），
-        // 这次松手只算「关闭菜单」，不能再把它重新打开
-        bool justAutoClosed = _menu.ConsumeAutoClosed(400);
-
         // 释放鼠标捕获，恢复正常事件路由
         ReleaseMouseCapture();
 
-        if (pressedOnBall && !justAutoClosed && !_isDragging)
+        if (pressedOnBall && !_isDragging)
         {
             // 没拖拽 = 一次完整的点击 -> 切换菜单
             ShowMenu();
@@ -381,20 +377,23 @@ public partial class MainWindow
     /// </summary>
     private void ShowMenu()
     {
-        // 已打开则关闭（点击切换行为）
+        // 正在播放收回动画时忽略点击
+        if (_menu.IsClosing) return;
+
+        // 已打开则关闭（点击切换行为，带动画收回）
         if (_menu.IsOpen)
         {
-            CloseMenu();
+            _menu.Close();
             return;
         }
 
         _menu.Show(this, LoadTools());
     }
 
-    /// <summary>关闭弹出菜单</summary>
+    /// <summary>立即关闭菜单（不做动画）：隐藏悬浮球、退出等场景使用</summary>
     private void CloseMenu()
     {
-        _menu.Close();
+        _menu.CloseImmediate();
     }
 
     /// <summary>
