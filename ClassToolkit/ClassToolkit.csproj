@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
@@ -6,7 +6,15 @@
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
         <UseWPF>true</UseWPF>
+        <!-- 托盘图标：WinForms 的 NotifyIcon（WPF 无原生托盘 API） -->
+        <UseWindowsForms>true</UseWindowsForms>
     </PropertyGroup>
+
+    <ItemGroup>
+        <!-- 移除 WinForms 的隐式 using：避免 Application/Button/Point 等类型与 WPF 重名 -->
+        <Using Remove="System.Drawing" />
+        <Using Remove="System.Windows.Forms" />
+    </ItemGroup>
     
     <ItemGroup>
         <!-- Core 共享库：正常引用，主程序输出目录保留 Core.dll（作为各工具的运行时共享副本） -->

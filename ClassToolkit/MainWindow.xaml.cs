@@ -64,6 +64,8 @@ public partial class MainWindow
     private bool _isMenuOpen;
     /// <summary>Popup 菜单内容面板，主题变化时原地刷新颜色用</summary>
     private Border? _menuPanel;
+    /// <summary>是否允许真正关闭窗口。托盘常驻时关闭动作只隐藏到托盘，退出时置为 true</summary>
+    private bool _allowClose;
 
 
     public MainWindow()
@@ -81,6 +83,44 @@ public partial class MainWindow
     {
         ThemeBootstrap.ThemeApplied -= RefreshMenuTheme;
         base.OnClosed(e);
+    }
+
+    /// <summary>
+    /// 悬浮球没有关闭按钮，Alt+F4 等关闭动作在托盘可用时改为「隐藏到托盘」，程序继续后台常驻；
+    /// 托盘未就绪或正在走退出流程时放行，避免出现无法退出的隐藏进程。
+    /// </summary>
+    private void Window_Closing(object? sender, System.ComponentModel.CancelEventArgs e)
+    {
+        if (_allowClose || Application.Current is not App { TrayReady: true })
+            return;
+
+        e.Cancel = true;
+        HideToTray();
+    }
+
+    /// <summary>
+    /// 隐藏悬浮球到托盘，程序继续后台常驻（悬浮球菜单的「隐藏」与 Alt+F4 共用）。
+    /// 托盘不可用时不隐藏，否则窗口没了又没有托盘，只能去任务管理器结束进程。
+    /// </summary>
+    private void HideToTray()
+    {
+        CloseMenu();
+
+        if (Application.Current is not App { TrayReady: true })
+        {
+            LogService.Warn("托盘不可用，忽略隐藏悬浮球请求");
+            return;
+        }
+
+        Hide();
+        LogService.Info("悬浮球已隐藏到托盘（右键托盘图标可退出）");
+    }
+
+    /// <summary>允许窗口真正关闭。退出流程、系统关机/注销前由 App 调用。</summary>
+    public void PrepareForExit()
+    {
+        _allowClose = true;
+        timer.Stop();
     }
 
     /// <summary>
@@ -116,8 +156,8 @@ public partial class MainWindow
         foreach (var tool in tools)
             stackPanel.Children.Add(CreateMenuItem(tool.Name, tool.Path));
 
-        // "退出"固定在底部，toolPath 为 null
-        stackPanel.Children.Add(CreateMenuItem("退出", null));
+        // "隐藏"固定在底部，toolPath 为 null
+        stackPanel.Children.Add(CreateMenuItem("隐藏", null));
 
         // Popup 内容位于独立窗口树中，DynamicResource 收不到资源变更通知，
         // 因此直接取色板构建，并由 ThemeApplied 事件在主题变化时原地刷新（见 RefreshMenuTheme）
@@ -131,7 +171,7 @@ public partial class MainWindow
         _menuPanel = menuPanel;
         _menuPopup.Child = menuPanel;
 
-        // 动态计算 Popup 尺寸：工具数 + 1（退出按钮）
+        // 动态计算 Popup 尺寸：工具数 + 1（底部的隐藏按钮）
         int itemCount = tools.Count + 1;
         _menuPopup.Width = 130;
         _menuPopup.Height = itemCount * MenuItemHeight + 36; // 36 = Border(8×2) + StackPanel(10×2)
@@ -204,7 +244,7 @@ public partial class MainWindow
         if (toolPath != null)
             btn.Click += (_, _) => OnToolClick(text, toolPath);
         else
-            btn.Click += (_, _) => AskWhenExit();
+            btn.Click += (_, _) => HideToTray();
 
         return btn;
     }
@@ -229,7 +269,7 @@ public partial class MainWindow
 
         // 每 500ms 重新置顶，防止被其他置顶窗口覆盖。
         // 必须带 SWP_NOACTIVATE：否则每次刷新都会把悬浮球激活，
-        // 打断"确认退出"等对话框的焦点，导致要点很多下。
+        // 打断"提示对话框"等窗口的焦点，导致要点很多下。
         timer = new DispatcherTimer
         {
             Interval = TimeSpan.FromMilliseconds(500)
@@ -498,119 +538,6 @@ public partial class MainWindow
             LogService.Error($"程序启动失败: 位于'{fullPath}'启动时发生 {ex.Message} 错误");
             Dialog.Show($"启动失败: {ex.Message}");
         }
-    }
-
-    private void AskWhenExit()
-    {
-        bool? confirmed = ShowConfirmDialog("确认退出？", "是否退出");
-        if (confirmed == true)
-        {
-            timer.Stop();
-            LogService.Info("程序退出");
-            Application.Current.Shutdown();
-        }
-    }
-
-    /// <summary>
-    /// 显示一个定位在悬浮球旁边的确认对话框。
-    ///
-    /// 为什么不用 MessageBox.Show(this, ...)：
-    ///   本窗口启用 AllowsTransparency=True（分层窗口），WPF 的 MessageBox
-    ///   内部依赖 CenterOwner 定位，对分层窗口的坐标计算会失败，退回到屏幕中央。
-    ///   因此手动创建一个 Window 并参照 ShowMenu() 的定位策略，用悬浮球的屏幕坐标
-    ///   计算对话框位置，绕过 WPF 的自动居中机制。
-    /// </summary>
-    /// <param name="message">提示文字</param>
-    /// <param name="title">对话框标题</param>
-    /// <returns>true=确认, false=取消, null=关闭（理论上不会出现）</returns>
-    private bool? ShowConfirmDialog(string message, string title)
-    {
-        // 构建确认对话框窗口，样式与 MessageBox 一致
-        var dialog = new Window
-        {
-            Title = title,
-            Width = 280,
-            SizeToContent = SizeToContent.Height,  // 高度根据内容自适应
-            WindowStyle = WindowStyle.ToolWindow,
-            ResizeMode = ResizeMode.NoResize,
-            ShowInTaskbar = false,
-            WindowStartupLocation = WindowStartupLocation.Manual,  // 关键：手动定位
-            Topmost = true,
-            Owner = this,                                         // 保持模态关系
-        };
-
-        // ── 对话框内容 ──
-        var panel = new StackPanel { Margin = new Thickness(20, 15, 20, 15) };
-
-        panel.Children.Add(new TextBlock
-        {
-            Text = message,
-            Margin = new Thickness(0, 0, 0, 15),
-            FontSize = 14,
-            FontFamily = new FontFamily("Microsoft YaHei"),
-            TextWrapping = TextWrapping.Wrap
-        });
-
-        var btnPanel = new StackPanel
-        {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Center
-        };
-
-        bool? dialogResult = null;
-
-        var yesBtn = new Button
-        {
-            Content = "是",
-            Width = 70,
-            Height = 30,
-            Margin = new Thickness(0, 0, 10, 0)
-        };
-        yesBtn.Click += (_, _) => { dialogResult = true; dialog.Close(); };
-
-        var noBtn = new Button
-        {
-            Content = "否",
-            Width = 70,
-            Height = 30
-        };
-        noBtn.Click += (_, _) => { dialogResult = false; dialog.Close(); };
-
-        btnPanel.Children.Add(yesBtn);
-        btnPanel.Children.Add(noBtn);
-        panel.Children.Add(btnPanel);
-        dialog.Content = panel;
-
-        // ── 定位：参照 ShowMenu() 的策略 —— 对话框显示在悬浮球右侧，垂直居中 ──
-        dialog.Loaded += (_, _) =>
-        {
-            // 默认：悬浮球右侧，留 5px 间距，垂直居中
-            double dialogLeft = this.Left + this.ActualWidth + 5;
-            double dialogTop = this.Top + (this.ActualHeight - dialog.ActualHeight) / 2;
-
-            // 边界保护（与 ShowMenu 一致）：不超出屏幕四边
-            if (dialogLeft + dialog.Width > SystemParameters.PrimaryScreenWidth)
-                dialogLeft = this.Left - dialog.Width - 5;  // 右侧不够 -> 改放左侧
-            if (dialogLeft < 0) dialogLeft = 5;
-            if (dialogTop < 0) dialogTop = 5;
-            if (dialogTop + dialog.ActualHeight > SystemParameters.PrimaryScreenHeight)
-                dialogTop = SystemParameters.PrimaryScreenHeight - dialog.ActualHeight - 5;
-
-            dialog.Left = dialogLeft;
-            dialog.Top = dialogTop;
-        };
-
-        // 模态显示：期间暂停 500ms 置顶定时器，彻底排除对话框与悬浮球的 Z 序/焦点干扰
-        timer.Stop();
-        try
-        {
-            dialog.ShowDialog();
-        }
-        finally
-        {
-            timer.Start();
-        }
-        return dialogResult;
     }
 
 }
