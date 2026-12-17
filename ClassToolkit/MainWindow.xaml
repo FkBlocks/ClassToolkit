@@ -21,20 +21,5 @@
         <Ellipse Fill="{DynamicResource FloatBallBackground}"
                  Stroke="{DynamicResource FloatBallStroke}"
                  StrokeThickness="1"/>
-        <!-- 菜单容器 -->
-        <Border x:Name="Menu"
-                Width="80" Height="200"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Center"
-                Background="{DynamicResource MenuBackground}"
-                RenderTransformOrigin="0.5,0.5"
-                Visibility="Collapsed">
-            <Border.RenderTransform>
-                <TranslateTransform X="-200"/>   <!-- 初始偏移左侧外 -->
-            </Border.RenderTransform>
-            
-            
-        </Border>
-        
     </Grid>
 </Window>

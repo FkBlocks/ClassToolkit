@@ -1,11 +1,10 @@
 using ClassToolkit.Core.Services;
 using ClassToolkit.Core.Controls;
+using ClassToolkit.Controls;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using System.Windows;
-using System.Windows.Controls;
-using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
@@ -50,6 +49,12 @@ public partial class MainWindow
 
     /// <summary>是否正在拖拽中（鼠标按下且移动超过阈值后置为 true）</summary>
     private bool _isDragging;
+    /// <summary>
+    /// 本次按下是否落在悬浮球上。菜单打开时会用 StaysOpen=false 捕获鼠标，
+    /// 点击悬浮球关闭菜单时只有抬起事件会落到球窗口上（没有按下事件），
+    /// 用该标记避免把「关闭菜单」误判成一次新的点击而把菜单又打开。
+    /// </summary>
+    private bool _ballPressed;
     /// <summary>鼠标按下时，光标在悬浮球窗口内的相对位置，用于判断是否移动超过了拖拽阈值</summary>
     private Point _startPoint;
     /// <summary>拖拽开始时，鼠标光标的屏幕绝对坐标（WPF 设备无关像素，通过 GetCursorPos + DPI 转换得到）</summary>
@@ -58,12 +63,8 @@ public partial class MainWindow
     private Point _dragStartWindowPos;
     /// <summary>鼠标需要移动的最小像素数，超过此值才判定为拖拽（防止误触）</summary>
     private readonly double _dragThreshold = 5;
-    /// <summary>右键/WPF Popup 菜单，显示在悬浮球旁边</summary>
-    private Popup _menuPopup = null!;
-    /// <summary>菜单是否正在显示</summary>
-    private bool _isMenuOpen;
-    /// <summary>Popup 菜单内容面板，主题变化时原地刷新颜色用</summary>
-    private Border? _menuPanel;
+    /// <summary>围绕悬浮球展开的圆弧菜单（工具 / 设置 / 隐藏，工具带二级菜单）</summary>
+    private readonly ArcMenu _menu;
     /// <summary>是否允许真正关闭窗口。托盘常驻时关闭动作只隐藏到托盘，退出时置为 true</summary>
     private bool _allowClose;
 
@@ -72,16 +73,16 @@ public partial class MainWindow
     {
         LogService.Init("ClassToolkit");  // 设置日志名称
         InitializeComponent();      // 加载 XAML 布局
-        InitializeMenuPopup();      // 用代码构建 Popup 菜单
-        ThemeBootstrap.ThemeApplied += RefreshMenuTheme;  // 主题/主题色变化时刷新菜单
+        _menu = new ArcMenu(OnToolClick, HideToTray);  // 圆弧菜单
+        LostMouseCapture += (_, _) => _ballPressed = false;  // 捕获意外丢失时复位按下标记
         this.Loaded += (_, _) => MakeSuperTopmost();  // 窗口加载完成后立即置顶
         LogService.Info("启动成功");
     }
 
-    /// <summary>窗口关闭时反订阅，避免静态事件持有本窗口实例。</summary>
+    /// <summary>窗口关闭时释放菜单资源，避免静态事件持有本窗口实例。</summary>
     protected override void OnClosed(EventArgs e)
     {
-        ThemeBootstrap.ThemeApplied -= RefreshMenuTheme;
+        _menu.Dispose();
         base.OnClosed(e);
     }
 
@@ -124,129 +125,26 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// 用纯代码构建弹出菜单（Popup 控件）。
-    /// 不用 XAML 是因为 Popup 需要独立于窗口的定位逻辑，
-    /// 用代码更灵活地控制 Placement 和 Offset。
-    /// </summary>
-    /// <summary>每个菜单按钮的固定高度（含 Margin），用于动态计算 Popup 尺寸</summary>
-    private const double MenuItemHeight = 40;
-
-    private void InitializeMenuPopup()
-    {
-        _menuPopup = new Popup
-        {
-            AllowsTransparency = true,
-            Placement = PlacementMode.Absolute,
-            StaysOpen = false,
-        };
-
-        BuildMenuFromJson();
-    }
-
-    /// <summary>
-    /// 读取 data/tools.json 并构建菜单内容。仅启动时调用一次。
-    /// </summary>
-    private void BuildMenuFromJson()
-    // TODO 加日志
-    {
-        var tools = LoadTools();
-
-        var stackPanel = new StackPanel { Margin = new Thickness(10) };
-
-        foreach (var tool in tools)
-            stackPanel.Children.Add(CreateMenuItem(tool.Name, tool.Path));
-
-        // "隐藏"固定在底部，toolPath 为 null
-        stackPanel.Children.Add(CreateMenuItem("隐藏", null));
-
-        // Popup 内容位于独立窗口树中，DynamicResource 收不到资源变更通知，
-        // 因此直接取色板构建，并由 ThemeApplied 事件在主题变化时原地刷新（见 RefreshMenuTheme）
-        var menuPanel = new Border
-        {
-            Background = ThemeService.GetBrush(ThemeService.Keys.MenuBackground),
-            CornerRadius = new CornerRadius(8),
-            Padding = new Thickness(8),
-            Child = stackPanel
-        };
-        _menuPanel = menuPanel;
-        _menuPopup.Child = menuPanel;
-
-        // 动态计算 Popup 尺寸：工具数 + 1（底部的隐藏按钮）
-        int itemCount = tools.Count + 1;
-        _menuPopup.Width = 130;
-        _menuPopup.Height = itemCount * MenuItemHeight + 36; // 36 = Border(8×2) + StackPanel(10×2)
-    }
-
-    /// <summary>
-    /// 主题/主题色热重载时刷新 Popup 菜单颜色。
-    /// Popup 内容位于独立窗口树中，DynamicResource 收不到 Application 资源变更通知，
-    /// 所以直接原地重取色板刷一遍，保证菜单实时跟随主题。
-    /// </summary>
-    private void RefreshMenuTheme()
-    {
-        if (_menuPanel == null) return;
-        _menuPanel.Background = ThemeService.GetBrush(ThemeService.Keys.MenuBackground);
-        if (_menuPanel.Child is StackPanel sp)
-            foreach (var child in sp.Children)
-                if (child is Button btn)
-                    btn.Foreground = ThemeService.GetBrush(ThemeService.Keys.MenuForeground);
-    }
-
-    /// <summary>
     /// 从 data/tools.json 加载工具列表。
     /// </summary>
-    private List<(string Name, string Path)> LoadTools()
+    private List<ToolEntry> LoadTools()
     {
         string jsonPath = ClassToolkit.Core.Utilities.DataPathHelper.GetDataPath("tools.json");
 
         if (!System.IO.File.Exists(jsonPath))
-            return new List<(string, string)>();
+            return new List<ToolEntry>();
 
         try
         {
             string json = System.IO.File.ReadAllText(jsonPath);
             var dict = JsonSerializer.Deserialize<Dictionary<string, string>>(json);
-            return dict?.Select(kv => (kv.Key, kv.Value)).ToList()
-                   ?? new List<(string, string)>();
+            return dict?.Select(kv => new ToolEntry(kv.Key, kv.Value)).ToList()
+                   ?? new List<ToolEntry>();
         }
         catch
         {
-            return new List<(string, string)>();
+            return new List<ToolEntry>();
         }
-    }
-
-    /// <summary>
-    /// 创建一个菜单按钮，统一样式。
-    /// </summary>
-    /// <param name="text">按钮文字</param>
-    /// <returns>配置好的 Button 控件</returns>
-    private Button CreateMenuItem(string text, string? toolPath)
-    {
-        Button btn = new Button
-        {
-            Content = text,
-            Height = 30,
-            Margin = new Thickness(0, 5, 0, 5),
-            Background = Brushes.Transparent,
-            Foreground = ThemeService.GetBrush(ThemeService.Keys.MenuForeground),
-            BorderBrush = Brushes.Transparent,
-            Cursor = Cursors.Hand,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            FontSize = 14,
-            FontFamily = new FontFamily("Microsoft YaHei")
-        };
-
-        // 悬停高亮：GetBrush 实时读取应用资源，主题变化后自动取最新值
-        btn.MouseEnter += (_, _) => btn.Background = ThemeService.GetBrush(ThemeService.Keys.MenuHover);
-        btn.MouseLeave += (_, _) => btn.Background = Brushes.Transparent;
-
-        if (toolPath != null)
-            btn.Click += (_, _) => OnToolClick(text, toolPath);
-        else
-            btn.Click += (_, _) => HideToTray();
-
-        return btn;
     }
 
     /// <summary>定时刷新置顶的计时器，每 60s 触发一次</summary>
@@ -344,6 +242,8 @@ public partial class MainWindow
     /// </summary>
     private void ClickBall(object sender, MouseButtonEventArgs e)
     {
+        _ballPressed = true;
+
         // 鼠标在悬浮球内的相对位置
         _startPoint = e.GetPosition(this);
 
@@ -425,17 +325,25 @@ public partial class MainWindow
     /// <summary>
     /// 鼠标松开事件 —— 释放捕获，判断是"点击"还是"拖拽结束"。
     ///
-    /// - 如果是点击（_isDragging == false）：弹出功能菜单
+    /// - 如果是点击（_isDragging == false）：弹出/收起功能菜单
     /// - 如果是拖拽结束（_isDragging == true）：什么都不做（窗口已在拖拽过程中跟随到位）
+    /// - 没有在球上按下（例如点球关闭菜单时漏过来的抬起事件）：忽略，避免菜单关了又立刻打开
     /// </summary>
     private void LeftClickUp(object sender, MouseButtonEventArgs e)
     {
+        bool pressedOnBall = _ballPressed;
+        _ballPressed = false;
+
+        // 菜单若是被这次点击抢先自动关闭的（StaysOpen=false 的弹层会在按下/抢捕获时关掉），
+        // 这次松手只算「关闭菜单」，不能再把它重新打开
+        bool justAutoClosed = _menu.ConsumeAutoClosed(400);
+
         // 释放鼠标捕获，恢复正常事件路由
         ReleaseMouseCapture();
 
-        if (!_isDragging)
+        if (pressedOnBall && !justAutoClosed && !_isDragging)
         {
-            // 没拖拽 = 一次完整的点击 -> 显示菜单
+            // 没拖拽 = 一次完整的点击 -> 切换菜单
             ShowMenu();
         }
         // 拖拽结束不需要额外处理，窗口位置已在 MouseMove 中实时更新
@@ -469,47 +377,24 @@ public partial class MainWindow
     }
 
     /// <summary>
-    /// 显示/切换弹出菜单。
-    ///
-    /// 定位策略：菜单显示在悬浮球左侧，垂直居中对齐，留 5px 间距。
-    /// 如果左侧空间不足（靠近屏幕左边缘），则贴在屏幕左侧 5px 处。
-    /// 如果菜单超出屏幕上下边界，也进行钳制。
+    /// 显示/切换圆弧菜单：以悬浮球为圆心展开，菜单长度随工具数量自适应。
     /// </summary>
     private void ShowMenu()
     {
         // 已打开则关闭（点击切换行为）
-        if (_isMenuOpen)
+        if (_menu.IsOpen)
         {
             CloseMenu();
             return;
         }
 
-        double ballLeft = this.Left;
-        double ballTop = this.Top;
-
-        // 菜单默认放在悬浮球左侧，垂直居中
-        double menuLeft = ballLeft - _menuPopup.Width - 5;
-        double menuTop = ballTop + (this.ActualHeight - _menuPopup.Height) / 2;
-
-        // 边界保护：不超出屏幕
-        if (menuLeft < 0) menuLeft = 5;
-        if (menuTop < 0) menuTop = 5;
-        if (menuTop + _menuPopup.Height > SystemParameters.PrimaryScreenHeight)
-            menuTop = SystemParameters.PrimaryScreenHeight - _menuPopup.Height - 5;
-
-        // Popup 用 HorizontalOffset/VerticalOffset 设置屏幕绝对坐标
-        _menuPopup.HorizontalOffset = menuLeft;
-        _menuPopup.VerticalOffset = menuTop;
-
-        _menuPopup.IsOpen = true;
-        _isMenuOpen = true;
+        _menu.Show(this, LoadTools());
     }
 
     /// <summary>关闭弹出菜单</summary>
     private void CloseMenu()
     {
-        _menuPopup.IsOpen = false;
-        _isMenuOpen = false;
+        _menu.Close();
     }
 
     /// <summary>
