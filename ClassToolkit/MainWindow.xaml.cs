@@ -208,7 +208,7 @@ public partial class MainWindow
         double screenWidth = SystemParameters.PrimaryScreenWidth;
         double screenHeight = SystemParameters.PrimaryScreenHeight;
 
-        // 默认定位：右边距 10px，下边距 80px
+        // 默认定位：右边距 10px，下边距 200px
         this.Left = screenWidth - this.ActualWidth - 10;
         this.Top = screenHeight - this.ActualHeight - 200;
 
