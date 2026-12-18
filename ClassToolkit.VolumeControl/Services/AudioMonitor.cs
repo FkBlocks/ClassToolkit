@@ -306,6 +306,10 @@ internal sealed class AudioMonitor : IDisposable
     /// <summary>枚举所有活动渲染端点上的音频会话，判断是否存在媒体音频播放。</summary>
     private static bool PollMediaPlaying(IMMDeviceEnumerator enumerator)
     {
+        // 正在采集音频的进程（录音/直播/会议等）：它们的输出会话可能只是监听/环回回声
+        // （例如 OBS 监听桌面音频或麦克风回放），不应算作媒体播放
+        HashSet<uint> capturingPids = GetCapturingProcessIds(enumerator);
+
         IMMDeviceCollection? collection = null;
         try
         {
@@ -344,7 +348,7 @@ internal sealed class AudioMonitor : IDisposable
                         try
                         {
                             if (sessions.GetSession(s, out control) != 0 || control == null) continue;
-                            if (IsPlayingMediaSession(control)) return true;
+                            if (IsPlayingMediaSession(control, capturingPids)) return true;
                         }
                         finally
                         {
@@ -368,8 +372,11 @@ internal sealed class AudioMonitor : IDisposable
         return false;
     }
 
-    /// <summary>判断单个音频会话是否为正在播放的媒体音频（排除系统音效会话）。</summary>
-    private static bool IsPlayingMediaSession(IAudioSessionControl control)
+    /// <summary>
+    /// 判断单个音频会话是否为正在播放的媒体音频。
+    /// 排除：系统音效会话、audiodg 环回声、正在采集音频的进程（监听/环回回声）。
+    /// </summary>
+    private static bool IsPlayingMediaSession(IAudioSessionControl control, HashSet<uint> capturingPids)
     {
         try
         {
@@ -378,10 +385,29 @@ internal sealed class AudioMonitor : IDisposable
                 return false;
             }
 
-            // 系统音效（通知音、提示音等）单独归在系统声音会话里，不算媒体音
-            if (control is IAudioSessionControl2 control2 && control2.IsSystemSoundsSession() == 0)
+            if (control is IAudioSessionControl2 control2)
             {
-                return false;
+                // 系统音效（通知音、音量调节提示音等）单独归在系统声音会话里，不算媒体音
+                if (control2.IsSystemSoundsSession() == 0)
+                {
+                    return false;
+                }
+
+                if (control2.GetProcessId(out uint pid) == 0 && pid != 0)
+                {
+                    // audiodg 的会话是环回/捕获回放，不是媒体播放
+                    string? processName = GetProcessName(pid);
+                    if (string.Equals(processName, "audiodg", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return false;
+                    }
+
+                    // 正在采集音频的进程（OBS、会议、录屏等）的输出会话是监听/回声，不算媒体
+                    if (capturingPids.Contains(pid))
+                    {
+                        return false;
+                    }
+                }
             }
 
             // 会话处于 Active 但可能只是静音输出（暂停的播放器有时仍保持 Active），用峰值兜底
@@ -397,6 +423,90 @@ internal sealed class AudioMonitor : IDisposable
         {
             return false;
         }
+    }
+
+    private static string? GetProcessName(uint pid)
+    {
+        try
+        {
+            using var process = Process.GetProcessById((int)pid);
+            return process.ProcessName;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>获取当前正在采集音频（存在活动采集会话）的进程 PID 集合。</summary>
+    private static HashSet<uint> GetCapturingProcessIds(IMMDeviceEnumerator enumerator)
+    {
+        var pids = new HashSet<uint>();
+        IMMDeviceCollection? collection = null;
+        try
+        {
+            if (enumerator.EnumAudioEndpoints(EDataFlow.eCapture, AudioConst.DEVICE_STATE_ACTIVE, out collection) != 0 || collection == null)
+            {
+                return pids;
+            }
+
+            if (collection.GetCount(out uint deviceCount) != 0)
+            {
+                return pids;
+            }
+
+            for (uint d = 0; d < deviceCount; d++)
+            {
+                IMMDevice? device = null;
+                object? managerObject = null;
+                IAudioSessionEnumerator? sessions = null;
+                try
+                {
+                    if (collection.Item(d, out device) != 0 || device == null) continue;
+
+                    var managerIid = typeof(IAudioSessionManager2).GUID;
+                    if (device.Activate(ref managerIid, AudioConst.CLSCTX_ALL, IntPtr.Zero, out managerObject) != 0 ||
+                        managerObject is not IAudioSessionManager2 manager)
+                    {
+                        continue;
+                    }
+
+                    if (manager.GetSessionEnumerator(out sessions) != 0 || sessions == null) continue;
+                    if (sessions.GetCount(out int count) != 0) continue;
+
+                    for (int s = 0; s < count; s++)
+                    {
+                        IAudioSessionControl? control = null;
+                        try
+                        {
+                            if (sessions.GetSession(s, out control) != 0 || control == null) continue;
+                            if (control.GetState(out AudioSessionState state) != 0 || state != AudioSessionState.Active) continue;
+                            if (control is IAudioSessionControl2 control2 &&
+                                control2.GetProcessId(out uint pid) == 0 && pid != 0)
+                            {
+                                pids.Add(pid);
+                            }
+                        }
+                        finally
+                        {
+                            ReleaseComObject(control);
+                        }
+                    }
+                }
+                finally
+                {
+                    ReleaseComObject(sessions);
+                    ReleaseComObject(managerObject);
+                    ReleaseComObject(device);
+                }
+            }
+        }
+        finally
+        {
+            ReleaseComObject(collection);
+        }
+
+        return pids;
     }
 
     private void ReportError(Exception ex)
