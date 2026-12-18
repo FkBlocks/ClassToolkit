@@ -1,6 +1,7 @@
 using ClassToolkit.Core.Services;
 using ClassToolkit.Core.Controls;
 using ClassToolkit.Controls;
+using ClassToolkit.Services;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Text.Json;
@@ -207,9 +208,9 @@ public partial class MainWindow
         double screenWidth = SystemParameters.PrimaryScreenWidth;
         double screenHeight = SystemParameters.PrimaryScreenHeight;
 
-        // 默认定位：右边距 10px，下边距 330px（避开任务栏区域）
+        // 默认定位：右边距 10px，下边距 80px
         this.Left = screenWidth - this.ActualWidth - 10;
-        this.Top = screenHeight - this.ActualHeight - 330;
+        this.Top = screenHeight - this.ActualHeight - 200;
 
         // 防止越出边界（小屏幕或分辨率变更时）
         if (this.Left < 0) this.Left = 0;
@@ -410,6 +411,13 @@ public partial class MainWindow
         {
             LogService.Warn($"启动程序未找到: {fullPath}");
             Dialog.Show($"未找到工具: {toolName}, 请检查路径是否正确");
+            return;
+        }
+
+        // 音量服务由主程序托管：运行中则通知其弹出音量条，未运行则启动并显示
+        if (VolumeServiceManager.IsVolumeToolPath(fullPath) && Application.Current is App app)
+        {
+            app.SummonVolumeService();
             return;
         }
 

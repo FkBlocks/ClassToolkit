@@ -10,6 +10,7 @@ public partial class App : Application
 {
     private Mutex? _appMutex;
     private TrayIconService? _tray;
+    private VolumeServiceManager? _volumeService;
 
     /// <summary>
     /// 托盘是否已就绪。未就绪时关闭悬浮球就直接退出，
@@ -61,6 +62,53 @@ public partial class App : Application
             _tray = null;
             LogService.Error($"托盘初始化失败，保持默认退出策略: {ex}");
         }
+
+        // 后台常驻音量服务（受主程序管理，主程序退出时一并退出）
+        StartVolumeService();
+    }
+
+    /// <summary>在后台启动音量服务：隐藏态等待媒体播放自动弹出，不主动显示音量条。</summary>
+    private void StartVolumeService()
+    {
+        if (_volumeService != null) return;
+
+        try
+        {
+            _volumeService = new VolumeServiceManager();
+            _volumeService.Start();
+        }
+        catch (Exception ex)
+        {
+            _volumeService?.Dispose();
+            _volumeService = null;
+            LogService.Warn("音量服务初始化失败: " + ex.Message);
+        }
+    }
+
+    /// <summary>手动召唤音量条（工具菜单点击「音量调节」时调用）。</summary>
+    internal void SummonVolumeService()
+    {
+        StartVolumeService();
+
+        try
+        {
+            LogService.Info("手动召唤音量条");
+            _volumeService?.Summon();
+        }
+        catch (Exception ex)
+        {
+            LogService.Warn("召唤音量服务失败: " + ex.Message);
+        }
+    }
+
+    /// <summary>停止音量服务，确保它随主程序一起退出。</summary>
+    private void StopVolumeService()
+    {
+        var service = _volumeService;
+        _volumeService = null;
+        if (service == null) return;
+
+        try { service.Dispose(); } catch { }
     }
 
     private void OnTrayExitRequested()
@@ -79,6 +127,8 @@ public partial class App : Application
     /// <summary>让所有悬浮球窗口允许真正关闭（退出流程、系统关机/注销前调用）。</summary>
     internal void PrepareForExit()
     {
+        StopVolumeService();
+
         foreach (Window window in Windows)
             if (window is MainWindow ball)
                 ball.PrepareForExit();
@@ -93,6 +143,8 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        StopVolumeService();
+
         if (_tray != null)
         {
             _tray.ExitRequested -= OnTrayExitRequested;

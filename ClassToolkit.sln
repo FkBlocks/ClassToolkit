@@ -8,7 +8,7 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClassToolkit.RandomName", "
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClassToolkit.CountDown", "ClassToolkit.CountDown\ClassToolkit.CountDown.csproj", "{20892294-4014-4BAD-8F04-2E22B4AD3873}"
 EndProject
-Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClassToolkit.VolumeRecovery", "ClassToolkit.VolumeRecovery\ClassToolkit.VolumeRecovery.csproj", "{1708295D-CEF5-4E3E-ADF7-7DF258B76C48}"
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClassToolkit.VolumeControl", "ClassToolkit.VolumeControl\ClassToolkit.VolumeControl.csproj", "{1708295D-CEF5-4E3E-ADF7-7DF258B76C48}"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClassToolkit.Settings", "ClassToolkit.Settings\ClassToolkit.Settings.csproj", "{BD25D297-9D47-4DB9-96C0-99F79E3343CA}"
 EndProject

@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
@@ -33,7 +33,7 @@
             <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
             <Private>false</Private>
         </ProjectReference>
-        <ProjectReference Include="..\ClassToolkit.VolumeRecovery\ClassToolkit.VolumeRecovery.csproj">
+        <ProjectReference Include="..\ClassToolkit.VolumeControl\ClassToolkit.VolumeControl.csproj">
             <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
             <Private>false</Private>
         </ProjectReference>
@@ -78,12 +78,12 @@
         <Copy SourceFiles="@(CountDownOutput)" DestinationFolder="$(OutDir)Tools\ClassToolkit.CountDown" SkipUnchangedFiles="true" />
     </Target>
 
-    <!-- 开发时 (Build)：将 VolumeRecovery 编译输出复制到 Tools\ClassToolkit.VolumeRecovery 子目录 -->
-    <Target Name="CopyVolumeRecoveryTool" AfterTargets="Build">
+    <!-- 开发时 (Build)：将 VolumeControl 编译输出复制到 Tools\ClassToolkit.VolumeControl 子目录 -->
+    <Target Name="CopyVolumeControlTool" AfterTargets="Build">
         <ItemGroup>
-            <VolumeRecoveryOutput Include="..\ClassToolkit.VolumeRecovery\bin\$(Configuration)\net10.0-windows\*.*" />
+            <VolumeControlOutput Include="..\ClassToolkit.VolumeControl\bin\$(Configuration)\net10.0-windows\*.*" />
         </ItemGroup>
-        <Copy SourceFiles="@(VolumeRecoveryOutput)" DestinationFolder="$(OutDir)Tools\ClassToolkit.VolumeRecovery" SkipUnchangedFiles="true" />
+        <Copy SourceFiles="@(VolumeControlOutput)" DestinationFolder="$(OutDir)Tools\ClassToolkit.VolumeControl" SkipUnchangedFiles="true" />
     </Target>
 
     <!-- 开发时 (Build)：将 Settings 编译输出复制到 Tools\ClassToolkit.Settings 子目录 -->
@@ -105,14 +105,14 @@
     </Target>
     
 
-    <!-- 发布时 (Publish)：将 VolumeRecovery 输出复制到发布目录的 Tools 子目录，并清理 SDK 误复制到根目录的残留 -->
-    <Target Name="CopyVolumeRecoveryToolForPublish" AfterTargets="Publish">
+    <!-- 发布时 (Publish)：将 VolumeControl 输出复制到发布目录的 Tools 子目录，并清理 SDK 误复制到根目录的残留 -->
+    <Target Name="CopyVolumeControlToolForPublish" AfterTargets="Publish">
         <ItemGroup>
-            <VolumeRecoveryOutput Include="..\ClassToolkit.VolumeRecovery\bin\$(Configuration)\net10.0-windows\*.*" />
-            <VolumeRecoveryResidue Include="$(PublishDir)ClassToolkit.VolumeRecovery.*" />
+            <VolumeControlOutput Include="..\ClassToolkit.VolumeControl\bin\$(Configuration)\net10.0-windows\*.*" />
+            <VolumeControlResidue Include="$(PublishDir)ClassToolkit.VolumeControl.*" />
         </ItemGroup>
-        <Copy SourceFiles="@(VolumeRecoveryOutput)" DestinationFolder="$(PublishDir)Tools\ClassToolkit.VolumeRecovery" SkipUnchangedFiles="true" />
-        <Delete Files="@(VolumeRecoveryResidue)" />
+        <Copy SourceFiles="@(VolumeControlOutput)" DestinationFolder="$(PublishDir)Tools\ClassToolkit.VolumeControl" SkipUnchangedFiles="true" />
+        <Delete Files="@(VolumeControlResidue)" />
     </Target>
 
     <!-- 发布时 (Publish)：将 RandomName 输出复制到发布目录的 Tools 子目录，并清理 SDK 误复制到根目录的残留 -->

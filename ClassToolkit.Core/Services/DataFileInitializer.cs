@@ -42,7 +42,7 @@ public static class DataFileInitializer
         {
             ["随机点名"] = "Tools\\ClassToolkit.RandomName\\ClassToolkit.RandomName.exe",
             ["倒计时"]   = "Tools\\ClassToolkit.CountDown\\ClassToolkit.CountDown.exe",
-            ["音量恢复"] = "Tools\\ClassToolkit.VolumeRecovery\\ClassToolkit.VolumeRecovery.exe",
+            ["音量调节"] = "Tools\\ClassToolkit.VolumeControl\\ClassToolkit.VolumeControl.exe",
             ["设置"]     = "Tools\\ClassToolkit.Settings\\ClassToolkit.Settings.exe"
         };
 

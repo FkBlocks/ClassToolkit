@@ -1,0 +1,70 @@
+<Window x:Class="ClassToolkit.VolumeControl.VolumeBarWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="VolumeBar" Width="52" Height="236"
+        WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        ShowActivated="False" WindowStartupLocation="Manual"
+        Focusable="False"
+        Stylus.IsPressAndHoldEnabled="False" Stylus.IsFlicksEnabled="False">
+    <Window.Resources>
+        <!-- 扬声器（带声波） -->
+        <Geometry x:Key="SpeakerIcon">M3,9v6h4l5,5V4L7,9H3zM16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v8.05c1.48,-0.73 2.5,-2.25 2.5,-4.02zM14,3.23v2.06c2.89,0.86 5,3.54 5,6.71s-2.11,5.85 -5,6.71v2.06c4.01,-0.91 7,-4.49 7,-8.77s-2.99,-7.86 -7,-8.77z</Geometry>
+        <!-- 静音 -->
+        <Geometry x:Key="MutedIcon">M16.5,12c0,-1.77 -1.02,-3.29 -2.5,-4.03v2.21l2.45,2.45c0.03,-0.2 0.05,-0.41 0.05,-0.63zM19,12c0,0.94 -0.2,1.82 -0.54,2.64l1.51,1.51C20.63,14.91 21,13.5 21,12c0,-4.28 -2.99,-7.86 -7,-8.77v2.06c2.89,0.86 5,3.54 5,6.71zM4.27,3L3,4.27 7.73,9H3v6h4l5,5v-6.73l4.25,4.25c-0.67,0.52 -1.42,0.93 -2.25,1.18v2.06c1.38,-0.31 2.63,-0.95 3.69,-1.81L19.73,21 21,19.73l-9,-9L4.27,3zM12,4L9.91,6.09 12,8.18V4z</Geometry>
+        <!-- 隐藏（眼睛加斜线） -->
+        <Geometry x:Key="HideIcon">M12,7c2.76,0 5,2.24 5,5 0,0.65 -0.13,1.26 -0.36,1.83l2.92,2.92c1.51,-1.26 2.7,-2.89 3.43,-4.75 -1.73,-4.39 -6,-7.5 -10.99,-7.5 -1.4,0 -2.74,0.25 -3.98,0.7l2.16,2.16C10.74,7.13 11.35,7 12,7zM2,4.27l2.28,2.28 0.46,0.46C3.08,8.3 1.78,10.02 1,12c1.73,4.39 6,7.5 11,7.5 1.55,0 3.03,-0.3 4.38,-0.84l0.42,0.42L19.73,22 21,20.73 3.27,3 2,4.27zM7.53,9.8l1.55,1.55c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.66 1.34,3 3,3 0.22,0 0.44,-0.03 0.65,-0.08l1.55,1.55c-0.67,0.33 -1.41,0.53 -2.2,0.53 -2.76,0 -5,-2.24 -5,-5 0,-0.79 0.2,-1.53 0.53,-2.2z</Geometry>
+    </Window.Resources>
+
+    <Border x:Name="Capsule" CornerRadius="26"
+            Background="{DynamicResource MenuBackground}"
+            BorderBrush="{DynamicResource SeparatorColor}" BorderThickness="1"
+            MouseLeftButtonDown="OnCapsuleMouseDown">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="*" />
+                <RowDefinition Height="40" />
+                <RowDefinition Height="40" />
+            </Grid.RowDefinitions>
+
+            <!-- 拖动条 -->
+            <Grid x:Name="SliderArea" Grid.Row="0" Width="36" Height="126"
+                  HorizontalAlignment="Center" VerticalAlignment="Center" Background="Transparent"
+                  MouseLeftButtonDown="OnSliderMouseDown"
+                  MouseMove="OnSliderMouseMove"
+                  MouseLeftButtonUp="OnSliderMouseUp"
+                  LostMouseCapture="OnSliderLostMouseCapture">
+                <Grid x:Name="TrackHost" Width="36" Height="106" VerticalAlignment="Center">
+                    <Border x:Name="SliderTrack" Width="8" Height="106" CornerRadius="4"
+                            Background="{DynamicResource SeparatorColor}" HorizontalAlignment="Center" />
+                    <Border x:Name="SliderFill" Width="8" CornerRadius="4"
+                            Background="{DynamicResource SidebarAccent}" HorizontalAlignment="Center"
+                            VerticalAlignment="Bottom" Height="0" />
+                    <Ellipse x:Name="SliderThumb" Width="20" Height="20"
+                             Fill="{DynamicResource ControlBackground}"
+                             Stroke="{DynamicResource SidebarAccent}" StrokeThickness="2.5"
+                             HorizontalAlignment="Center" VerticalAlignment="Top"
+                             IsHitTestVisible="False" />
+                </Grid>
+            </Grid>
+
+            <!-- 音量图标（点击切换静音） -->
+            <Border x:Name="SpeakerButton" Grid.Row="1" Width="44" Height="40" Background="Transparent"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Hand"
+                    MouseLeftButtonDown="OnSpeakerMouseDown">
+                <Path x:Name="SpeakerIcon" Width="18" Height="18" Stretch="Uniform"
+                      Data="{StaticResource SpeakerIcon}" Fill="{DynamicResource MenuForeground}"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+            </Border>
+
+            <!-- 隐藏图标（点击收起音量条） -->
+            <Border x:Name="HideButton" Grid.Row="2" Width="44" Height="40" Background="Transparent"
+                    HorizontalAlignment="Center" VerticalAlignment="Center" Cursor="Hand"
+                    MouseLeftButtonDown="OnHideMouseDown">
+                <Path x:Name="HideIcon" Width="18" Height="18" Stretch="Uniform"
+                      Data="{StaticResource HideIcon}" Fill="{DynamicResource MenuForeground}"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+            </Border>
+        </Grid>
+    </Border>
+</Window>
