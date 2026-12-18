@@ -150,6 +150,7 @@ public sealed class ArcMenu : IDisposable
         _popup.IsOpen = true;
 
         ball.Deactivated += OnBallDeactivated;
+        ball.LocationChanged += OnBallLocationChanged;
 
         PlayPrimaryEmit();
     }
@@ -161,7 +162,11 @@ public sealed class ArcMenu : IDisposable
     public void CloseImmediate()
     {
         StopRotateTimer();
-        if (_ball != null) _ball.Deactivated -= OnBallDeactivated;
+        if (_ball != null)
+        {
+            _ball.Deactivated -= OnBallDeactivated;
+            _ball.LocationChanged -= OnBallLocationChanged;
+        }
 
         _closing = false;
         _expanded = false;
@@ -327,7 +332,11 @@ public sealed class ArcMenu : IDisposable
         _closing = true;
         _pendingAction = after;
 
-        if (_ball != null) _ball.Deactivated -= OnBallDeactivated;
+        if (_ball != null)
+        {
+            _ball.Deactivated -= OnBallDeactivated;
+            _ball.LocationChanged -= OnBallLocationChanged;
+        }
 
         bool wasExpanded = _expanded;
         _expanded = false;
@@ -401,6 +410,16 @@ public sealed class ArcMenu : IDisposable
     private void OnBallDeactivated(object? sender, EventArgs e)
     {
         if (_popup.IsOpen && !_closing) Close();
+    }
+
+    /// <summary>悬浮球被拖动时，菜单跟随移动（Popup 位置 = 球心 + 布局相对球心的偏移）。</summary>
+    private void OnBallLocationChanged(object? sender, EventArgs e)
+    {
+        if (_layout == null || _ball == null) return;
+
+        var center = new Point(_ball.Left + _ball.ActualWidth / 2, _ball.Top + _ball.ActualHeight / 2);
+        _popup.HorizontalOffset = center.X + _layout.MinX;
+        _popup.VerticalOffset = center.Y + _layout.MinY;
     }
 
     private void OnThemeApplied()
