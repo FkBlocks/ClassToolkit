@@ -1,5 +1,5 @@
-using ClassToolkit.Core.Controls;
 using ClassToolkit.Core.Services;
+using Microsoft.Win32;
 using System.Text.Json.Nodes;
 using System.Windows;
 using System.Windows.Controls;
@@ -8,7 +8,7 @@ using System.Windows.Media;
 
 namespace ClassToolkit.Settings;
 
-public partial class MainWindow : CustomWindow
+public partial class MainWindow : Wpf.Ui.Controls.FluentWindow
 {
     private readonly ConfigService _config = new();
     private JsonObject _settings = null!;
@@ -18,14 +18,27 @@ public partial class MainWindow : CustomWindow
     /// <summary>用户自定义主题色（hex 或 null=跟随主题默认）。</summary>
     private string? _accentOverride;
 
+    /// <summary>主题色色块（key = 颜色 hex，空串表示跟随主题）。</summary>
+    private readonly Dictionary<string, (Border Ring, FrameworkElement Check)> _swatches = new();
+
     public MainWindow()
     {
         InitializeComponent();
 
+        _swatches[""] = (SwatchAuto, CheckAuto);
+        _swatches["#4A7CF7"] = (SwatchBlue, CheckBlue);
+        _swatches["#E53E3E"] = (SwatchRed, CheckRed);
+        _swatches["#38A169"] = (SwatchGreen, CheckGreen);
+        _swatches["#805AD5"] = (SwatchPurple, CheckPurple);
+        _swatches["#1D1D20"] = (SwatchBlack, CheckBlack);
+
         CategoryList.SelectionChanged += OnCategoryChanged;
         SldBallSize.ValueChanged += OnBallSizeChanged;
         CmbTheme.SelectionChanged += OnThemeChanged;
+        SystemEvents.UserPreferenceChanged += OnSystemPreferenceChanged;
+        Closed += OnClosed;
 
+        UpdatePageVisibility("general");
         LoadSettings();
         _initializing = false;
     }
@@ -43,55 +56,50 @@ public partial class MainWindow : CustomWindow
 
     // ═══════════════ 配置读写 ═══════════════
 
-    /// <summary>
-    /// 加载 config.json → JsonObject 字典 → 填入 UI 控件。
-    /// 字典中不存在的 key 走 fallback 默认值。
-    /// </summary>
+    /// <summary>加载 config.json → JsonObject 字典 → 填入 UI 控件。</summary>
     private void LoadSettings()
     {
         _settings = _config.Load();
 
         // ── 通用 ──
         SetComboBoxByContent(CmbLanguage, GetStr(_settings, "Language", "简体中文"));
-        ChkAutoStart.IsChecked = GetBool(_settings, "AutoStart");
+        TglAutoStart.IsChecked = GetBool(_settings, "AutoStart");
         SetComboBoxByContent(CmbCloseBehavior, GetStr(_settings, "CloseBehavior", "直接退出"));
 
         // ── 外观 ──
         SetComboBoxByContent(CmbTheme, GetStr(_settings, "Theme", "跟随系统"));
         SldBallSize.Value = GetInt(_settings, "BallSize", 60);
-        TxtBallSizeValue.Text = $"当前: {(int)SldBallSize.Value} px";
+        TxtBallSizeValue.Text = $"{(int)SldBallSize.Value} px";
 
-        // 主题色：config 无值 → 跟随主题；有值 → 作为全局强调色生效
         string accent = GetStr(_settings, "AccentColor", "");
         _accentOverride = string.IsNullOrEmpty(accent) ? null : accent;
 
-        TxtMenuFontSize.Text = GetInt(_settings, "MenuFontSize", 14).ToString();
+        NbxMenuFontSize.Value = GetInt(_settings, "MenuFontSize", 14);
 
         // ── 工具 ──
         TxtToolsJsonPath.Text = GetStr(_settings, "ToolsJsonPath", "data/tools.json");
         SetComboBoxByContent(CmbToolLaunchMode, GetStr(_settings, "ToolLaunchMode", "由 Windows 决定（推荐）"));
         TxtToolsDirectory.Text = GetStr(_settings, "ToolsDirectory", "Tools");
 
-        // ── 主题应用（最后执行，覆盖所有颜色；含用户自定义主题色）──
+        // ── 主题应用（最后执行）──
         ApplyThemeWithOverrides();
     }
 
-    /// <summary>
-    /// 把 UI 控件当前值写入 JsonObject 字典 → 持久化到 config.json。
-    /// 添加新配置：这里加一行 config["新key"] = 控件值。
-    /// </summary>
+    /// <summary>把 UI 控件当前值写入 JsonObject 字典 → 持久化到 config.json。</summary>
     private void SaveSettings()
     {
         // ── 通用 ──
         _settings["Language"] = GetComboBoxContent(CmbLanguage);
-        _settings["AutoStart"] = ChkAutoStart.IsChecked ?? false;
+        _settings["AutoStart"] = TglAutoStart.IsChecked ?? false;
         _settings["CloseBehavior"] = GetComboBoxContent(CmbCloseBehavior);
 
         // ── 外观 ──
         _settings["Theme"] = GetComboBoxContent(CmbTheme);
         _settings["BallSize"] = (int)SldBallSize.Value;
-        _settings["AccentColor"] = _accentOverride;   // null → 移除键 = 跟随主题
-        _settings["MenuFontSize"] = int.TryParse(TxtMenuFontSize.Text, out var fs) ? fs : 14;
+        _settings["AccentColor"] = _accentOverride;
+        _settings["MenuFontSize"] = NbxMenuFontSize.Value is double size
+            ? (int)Math.Clamp(Math.Round(size), 12, 20)
+            : 14;
 
         // ── 工具 ──
         _settings["ToolsJsonPath"] = TxtToolsJsonPath.Text;
@@ -105,35 +113,44 @@ public partial class MainWindow : CustomWindow
 
     private void OnCategoryChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (CategoryList.SelectedItem is not ListBoxItem item || item.Tag is not string tag)
-            return;
-
-        PageGeneral.Visibility = Visibility.Collapsed;
-        PageAppearance.Visibility = Visibility.Collapsed;
-        PageTools.Visibility = Visibility.Collapsed;
-        PageAbout.Visibility = Visibility.Collapsed;
-
-        switch (tag)
+        if (CategoryList.SelectedItem is ListBoxItem item && item.Tag is string tag)
         {
-            case "general": PageGeneral.Visibility = Visibility.Visible; break;
-            case "appearance": PageAppearance.Visibility = Visibility.Visible; break;
-            case "tools": PageTools.Visibility = Visibility.Visible; break;
-            case "about": PageAbout.Visibility = Visibility.Visible; break;
+            UpdatePageVisibility(tag);
         }
+    }
+
+    private void UpdatePageVisibility(string tag)
+    {
+        PageGeneral.Visibility = tag == "general" ? Visibility.Visible : Visibility.Collapsed;
+        PageAppearance.Visibility = tag == "appearance" ? Visibility.Visible : Visibility.Collapsed;
+        PageTools.Visibility = tag == "tools" ? Visibility.Visible : Visibility.Collapsed;
+        PageAbout.Visibility = tag == "about" ? Visibility.Visible : Visibility.Collapsed;
     }
 
     // ═══════════════ 外观页交互 ═══════════════
 
-    /// <summary>切换主题下拉框 → 即时预览，不持久化（保存仍由"应用"按钮负责）</summary>
+    /// <summary>切换主题下拉框 → 即时预览，不持久化（保存仍由"应用"按钮负责）。</summary>
     private void OnThemeChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (_initializing) return;  // 构造函数阶段跳过，避免窗口未初始化时崩
+        if (_initializing) return;
         ApplyThemeWithOverrides();
     }
 
     private void OnBallSizeChanged(object sender, RoutedPropertyChangedEventArgs<double> e)
     {
-        TxtBallSizeValue.Text = $"当前: {(int)e.NewValue} px";
+        TxtBallSizeValue.Text = $"{(int)e.NewValue} px";
+    }
+
+    private void OnSystemPreferenceChanged(object? sender, UserPreferenceChangedEventArgs e)
+    {
+        if (e.Category != UserPreferenceCategory.General) return;
+        if (GetComboBoxContent(CmbTheme) != "跟随系统") return;
+        Dispatcher.BeginInvoke(new Action(ApplyThemeWithOverrides));
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        SystemEvents.UserPreferenceChanged -= OnSystemPreferenceChanged;
     }
 
     private void AccentColor_Click(object sender, MouseButtonEventArgs e)
@@ -146,18 +163,33 @@ public partial class MainWindow : CustomWindow
         ApplyThemeWithOverrides();
     }
 
-    /// <summary>
-    /// 应用当前主题，并把用户自定义主题色作为全局强调色一并写入。
-    /// 按钮/选中项/标题栏等所有窗口的 DynamicResource 自动跟随。
-    /// </summary>
+    /// <summary>应用当前主题与自定义主题色（WPF UI 主题）。</summary>
     private void ApplyThemeWithOverrides()
     {
-        var overrides = new Dictionary<string, Color>();
-        if (!string.IsNullOrEmpty(_accentOverride) &&
-            ColorConverter.ConvertFromString(_accentOverride) is Color c)
-            overrides = ThemeService.BuildAccentOverrides(GetComboBoxContent(CmbTheme), c);
+        UiTheme.Apply(GetComboBoxContent(CmbTheme), _accentOverride);
+        UpdateAccentSwatches();
+    }
 
-        ThemeService.Apply(GetComboBoxContent(CmbTheme), overrides);
+    private void UpdateAccentSwatches()
+    {
+        Brush ring = Brushes.Transparent;
+        try
+        {
+            if (FindResource("TextFillColorPrimaryBrush") is Brush brush)
+                ring = brush;
+        }
+        catch
+        {
+            // 资源尚未初始化时忽略
+        }
+
+        string selected = _accentOverride ?? "";
+        foreach (KeyValuePair<string, (Border Ring, FrameworkElement Check)> pair in _swatches)
+        {
+            bool isSelected = string.Equals(pair.Key, selected, StringComparison.OrdinalIgnoreCase);
+            pair.Value.Ring.BorderBrush = isSelected ? ring : Brushes.Transparent;
+            pair.Value.Check.Visibility = isSelected ? Visibility.Visible : Visibility.Collapsed;
+        }
     }
 
     // ═══════════════ ComboBox 辅助 ═══════════════
@@ -189,14 +221,20 @@ public partial class MainWindow : CustomWindow
         }
         catch (Exception ex)
         {
-            Dialog.Show($"保存失败: {ex.Message}", title:"错误");
+            var box = new Wpf.Ui.Controls.MessageBox
+            {
+                Title = "错误",
+                Content = $"保存失败: {ex.Message}",
+                CloseButtonText = "确定"
+            };
+            await box.ShowDialogAsync();
             return;
         }
 
-        TxtSavedHint.Visibility = Visibility.Visible;
+        SavedHintPanel.Visibility = Visibility.Visible;
         BtnApply.IsEnabled = false;
         await Task.Delay(2000);
-        TxtSavedHint.Visibility = Visibility.Collapsed;
+        SavedHintPanel.Visibility = Visibility.Collapsed;
         BtnApply.IsEnabled = true;
     }
 }

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
         <OutputType>WinExe</OutputType>
@@ -7,6 +7,10 @@
         <ImplicitUsings>enable</ImplicitUsings>
         <UseWPF>true</UseWPF>
     </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="WPF-UI" Version="4.3.0" />
+    </ItemGroup>
 
     <ItemGroup>
         <ProjectReference Include="..\ClassToolkit.Core\ClassToolkit.Core.csproj" />
