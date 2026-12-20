@@ -35,7 +35,7 @@
 * *注：请二次创作后务必遵循**GPL v3开源协议***
 
 ## 开始使用
-**首先，你设备的系统必须满足为 Windows 10 Biuld 1809 及以上的版本** 
+**首先，你设备的系统必须满足为 Windows 10 Build 1809 及以上的版本** 
 - 本软件仅能在 Windows 环境下运行
 
 1. 首先，您需要在你的系统上安装[ .NET 10 桌面运行时](https://dotnet.microsoft.com/zh-cn/download/dotnet/10.0)
