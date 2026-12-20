@@ -450,7 +450,7 @@ public sealed class ArcMenu : IDisposable
 
         var ballCenter = new Point(_ball.Left + _ball.ActualWidth / 2, _ball.Top + _ball.ActualHeight / 2);
         double ballRadius = Math.Min(_ball.ActualWidth, _ball.ActualHeight) / 2;
-        var screen = new Size(SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
+        var screen = GetPrimaryScreenSizeDip(_ball);
 
         _layout = BuildLayout(ballCenter, screen, ballRadius, _tools);
         _surfaceOrigin = new Point(ballCenter.X + _layout.MinX, ballCenter.Y + _layout.MinY);
@@ -670,16 +670,68 @@ public sealed class ArcMenu : IDisposable
     }
 
     /// <summary>
-    /// 选择展开方向：优先朝左（180°），其次朝右（0°）以及斜向，取第一个完整落在屏幕内的方向。
+    /// 屏幕 DIP 尺寸：主屏物理分辨率 ÷ DPI 缩放（与 WPF 窗口 Left/Top 的 DIP 坐标一致）。
+    /// </summary>
+    private static Size GetPrimaryScreenSizeDip(Visual? visual)
+    {
+        try
+        {
+            var screen = System.Windows.Forms.Screen.PrimaryScreen;
+            if (screen != null)
+            {
+                var bounds = screen.Bounds;
+                if (bounds.Width > 0 && bounds.Height > 0)
+                {
+                    double scaleX = 1;
+                    double scaleY = 1;
+                    if (visual != null)
+                    {
+                        DpiScale dpi = VisualTreeHelper.GetDpi(visual);
+                        scaleX = dpi.DpiScaleX;
+                        scaleY = dpi.DpiScaleY;
+                    }
+                    if (scaleX <= 0) scaleX = 1;
+                    if (scaleY <= 0) scaleY = 1;
+                    return new Size(bounds.Width / scaleX, bounds.Height / scaleY);
+                }
+            }
+        }
+        catch
+        {
+            // 获取失败时回退到 WPF 系统参数
+        }
+
+        return new Size(SystemParameters.PrimaryScreenWidth, SystemParameters.PrimaryScreenHeight);
+    }
+
+    /// <summary>
+    /// 选择展开方向：以屏幕竖向中分线为界，悬浮球在左半边时菜单向右展开（0°），
+    /// 在右半边时向左展开（180°）。若因贴近屏幕上下边缘导致该方向放不下，
+    /// 则在同一侧内依次尝试向上/向下倾斜的角度，始终保持朝屏幕中心一侧展开。
     /// </summary>
     private static double ChooseCenterAngle(Point ballCenter, Size screen, double spanDeg, double outerRadius)
     {
-        double[] candidates = { 180, 0, 150, 210, 120, 240, 90, 270 };
+        double centerX = screen.Width / 2;
+        bool onLeftHalf = ballCenter.X < centerX;
+        double preferred = onLeftHalf ? 0 : 180;
+        bool lowerHalf = ballCenter.Y > screen.Height / 2;
+
+        // 优先正右/正左，其次按“朝屏幕上下空间更大的一侧倾斜”的顺序尝试同侧角度
+        double[] upAngles = onLeftHalf
+            ? new double[] { -30, -45, -60, -75, -90 }
+            : new double[] { 210, 225, 240, 255, 270 };
+        double[] downAngles = onLeftHalf
+            ? new double[] { 30, 45, 60, 75, 90 }
+            : new double[] { 150, 135, 120, 105, 90 };
+
+        double[] candidates = lowerHalf
+            ? new double[] { preferred }.Concat(upAngles).Concat(downAngles).ToArray()
+            : new double[] { preferred }.Concat(downAngles).Concat(upAngles).ToArray();
 
         foreach (double candidate in candidates)
             if (Fits(candidate)) return candidate;
 
-        return 180;
+        return preferred;
 
         bool Fits(double centerAngleDeg)
         {
