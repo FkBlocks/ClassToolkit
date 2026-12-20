@@ -11,6 +11,7 @@ public partial class App : Application
     private Mutex? _appMutex;
     private TrayIconService? _tray;
     private VolumeServiceManager? _volumeService;
+    private PptServiceManager? _pptService;
 
     /// <summary>
     /// 托盘是否已就绪。未就绪时关闭悬浮球就直接退出，
@@ -65,6 +66,37 @@ public partial class App : Application
 
         // 后台常驻音量服务（受主程序管理，主程序退出时一并退出）
         StartVolumeService();
+
+        // 后台常驻 PPT 放映控制服务（受主程序管理，主程序退出时一并退出）
+        StartPptService();
+    }
+
+    /// <summary>在后台启动 PPT 服务：仅在 PPT 放映时显示控制卡片。</summary>
+    private void StartPptService()
+    {
+        if (_pptService != null) return;
+
+        try
+        {
+            _pptService = new PptServiceManager();
+            _pptService.Start();
+        }
+        catch (Exception ex)
+        {
+            _pptService?.Dispose();
+            _pptService = null;
+            LogService.Warn("PPT 服务初始化失败: " + ex.Message);
+        }
+    }
+
+    /// <summary>停止 PPT 服务，确保它随主程序一起退出。</summary>
+    private void StopPptService()
+    {
+        var service = _pptService;
+        _pptService = null;
+        if (service == null) return;
+
+        try { service.Dispose(); } catch { }
     }
 
     /// <summary>在后台启动音量服务：隐藏态等待媒体播放自动弹出，不主动显示音量条。</summary>
@@ -128,6 +160,7 @@ public partial class App : Application
     internal void PrepareForExit()
     {
         StopVolumeService();
+        StopPptService();
 
         foreach (Window window in Windows)
             if (window is MainWindow ball)
@@ -144,6 +177,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         StopVolumeService();
+        StopPptService();
 
         if (_tray != null)
         {

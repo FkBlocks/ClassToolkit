@@ -37,6 +37,10 @@
             <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
             <Private>false</Private>
         </ProjectReference>
+        <ProjectReference Include="..\ClassToolkit.PPTService\ClassToolkit.PPTService.csproj">
+            <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
+            <Private>false</Private>
+        </ProjectReference>
         <ProjectReference Include="..\ClassToolkit.Settings\ClassToolkit.Settings.csproj">
             <ReferenceOutputAssembly>false</ReferenceOutputAssembly>
             <Private>false</Private>
@@ -86,6 +90,14 @@
         <Copy SourceFiles="@(VolumeControlOutput)" DestinationFolder="$(OutDir)Tools\ClassToolkit.VolumeControl" SkipUnchangedFiles="true" />
     </Target>
 
+    <!-- 开发时 (Build)：将 PPTService 编译输出复制到 Tools\ClassToolkit.PPTService 子目录 -->
+    <Target Name="CopyPptServiceTool" AfterTargets="Build">
+        <ItemGroup>
+            <PptServiceOutput Include="..\ClassToolkit.PPTService\bin\$(Configuration)\net10.0-windows\*.*" />
+        </ItemGroup>
+        <Copy SourceFiles="@(PptServiceOutput)" DestinationFolder="$(OutDir)Tools\ClassToolkit.PPTService" SkipUnchangedFiles="true" />
+    </Target>
+
     <!-- 开发时 (Build)：将 Settings 编译输出复制到 Tools\ClassToolkit.Settings 子目录 -->
     <Target Name="CopySettings" AfterTargets="Build">
         <ItemGroup>
@@ -113,6 +125,16 @@
         </ItemGroup>
         <Copy SourceFiles="@(VolumeControlOutput)" DestinationFolder="$(PublishDir)Tools\ClassToolkit.VolumeControl" SkipUnchangedFiles="true" />
         <Delete Files="@(VolumeControlResidue)" />
+    </Target>
+
+    <!-- 发布时 (Publish)：将 PPTService 输出复制到发布目录的 Tools 子目录，并清理 SDK 误复制到根目录的残留 -->
+    <Target Name="CopyPptServiceToolForPublish" AfterTargets="Publish">
+        <ItemGroup>
+            <PptServiceOutput Include="..\ClassToolkit.PPTService\bin\$(Configuration)\net10.0-windows\*.*" />
+            <PptServiceResidue Include="$(PublishDir)ClassToolkit.PPTService.*" />
+        </ItemGroup>
+        <Copy SourceFiles="@(PptServiceOutput)" DestinationFolder="$(PublishDir)Tools\ClassToolkit.PPTService" SkipUnchangedFiles="true" />
+        <Delete Files="@(PptServiceResidue)" />
     </Target>
 
     <!-- 发布时 (Publish)：将 RandomName 输出复制到发布目录的 Tools 子目录，并清理 SDK 误复制到根目录的残留 -->

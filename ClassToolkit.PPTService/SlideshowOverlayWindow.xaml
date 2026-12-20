@@ -1,0 +1,102 @@
+<Window x:Class="ClassToolkit.PPTService.SlideshowOverlayWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="PPTControls" WindowStyle="None" AllowsTransparency="True" Background="Transparent"
+        ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
+        ShowActivated="False" WindowStartupLocation="Manual"
+        Focusable="False" Width="800" Height="600" Left="0" Top="0"
+        Stylus.IsPressAndHoldEnabled="False" Stylus.IsFlicksEnabled="False">
+    <Window.Resources>
+        <!-- 上一页 / 下一页箭头 -->
+        <Geometry x:Key="PrevIcon">M14,3 L5,12 L14,21</Geometry>
+        <Geometry x:Key="NextIcon">M6,3 L15,12 L6,21</Geometry>
+        <!-- 结束放映：屏幕 + 叉 -->
+        <Geometry x:Key="EndShowIcon">M3.5,4.5 H20.5 V17 H3.5 Z M9,8 L15,13.5 M15,8 L9,13.5 M8,20 H16</Geometry>
+    </Window.Resources>
+
+    <Canvas x:Name="RootCanvas" ClipToBounds="False">
+        <!-- 左侧翻页卡片 -->
+        <Border x:Name="LeftCard" Width="172" Height="56" CornerRadius="16"
+                Background="#E61C1C1E" BorderBrush="#33FFFFFF" BorderThickness="1"
+                Cursor="SizeAll"
+                MouseLeftButtonDown="OnLeftCardMouseDown"
+                MouseMove="OnPageCardMouseMove"
+                MouseLeftButtonUp="OnPageCardMouseUp"
+                LostMouseCapture="OnPageCardLostMouseCapture">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border x:Name="LeftPrevButton" Width="44" Height="44" CornerRadius="12" Background="Transparent" Cursor="Hand"
+                        MouseLeftButtonDown="OnPrevMouseDown" MouseEnter="OnButtonMouseEnter" MouseLeave="OnButtonMouseLeave">
+                    <Path x:Name="LeftPrevIcon" Width="11" Height="19" Stretch="Uniform"
+                          Data="{StaticResource PrevIcon}" Stroke="White" StrokeThickness="2.6"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                </Border>
+                <!-- 页码可点击：调出 PowerPoint 原生的“查看所有幻灯片”缩略图选择界面 -->
+                <Border x:Name="LeftPageButton" Width="68" Height="44" CornerRadius="12" Background="Transparent" Cursor="Hand"
+                        MouseLeftButtonDown="OnPageNumberMouseDown" MouseEnter="OnButtonMouseEnter" MouseLeave="OnButtonMouseLeave">
+                    <TextBlock x:Name="LeftPageText" Text="1 / 1" Foreground="White" FontSize="16"
+                               FontFamily="Microsoft YaHei UI" TextAlignment="Center"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                </Border>
+                <Border x:Name="LeftNextButton" Width="44" Height="44" CornerRadius="12" Background="Transparent" Cursor="Hand"
+                        MouseLeftButtonDown="OnNextMouseDown" MouseEnter="OnButtonMouseEnter" MouseLeave="OnButtonMouseLeave">
+                    <Path x:Name="LeftNextIcon" Width="11" Height="19" Stretch="Uniform"
+                          Data="{StaticResource NextIcon}" Stroke="White" StrokeThickness="2.6"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- 右侧翻页卡片（与左侧对称） -->
+        <Border x:Name="RightCard" Width="172" Height="56" CornerRadius="16"
+                Background="#E61C1C1E" BorderBrush="#33FFFFFF" BorderThickness="1"
+                Cursor="SizeAll"
+                MouseLeftButtonDown="OnRightCardMouseDown"
+                MouseMove="OnPageCardMouseMove"
+                MouseLeftButtonUp="OnPageCardMouseUp"
+                LostMouseCapture="OnPageCardLostMouseCapture">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                <Border x:Name="RightPrevButton" Width="44" Height="44" CornerRadius="12" Background="Transparent" Cursor="Hand"
+                        MouseLeftButtonDown="OnPrevMouseDown" MouseEnter="OnButtonMouseEnter" MouseLeave="OnButtonMouseLeave">
+                    <Path x:Name="RightPrevIcon" Width="11" Height="19" Stretch="Uniform"
+                          Data="{StaticResource PrevIcon}" Stroke="White" StrokeThickness="2.6"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                </Border>
+                <!-- 页码可点击：调出 PowerPoint 原生的“查看所有幻灯片”缩略图选择界面 -->
+                <Border x:Name="RightPageButton" Width="68" Height="44" CornerRadius="12" Background="Transparent" Cursor="Hand"
+                        MouseLeftButtonDown="OnPageNumberMouseDown" MouseEnter="OnButtonMouseEnter" MouseLeave="OnButtonMouseLeave">
+                    <TextBlock x:Name="RightPageText" Text="1 / 1" Foreground="White" FontSize="16"
+                               FontFamily="Microsoft YaHei UI" TextAlignment="Center"
+                               HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                </Border>
+                <Border x:Name="RightNextButton" Width="44" Height="44" CornerRadius="12" Background="Transparent" Cursor="Hand"
+                        MouseLeftButtonDown="OnNextMouseDown" MouseEnter="OnButtonMouseEnter" MouseLeave="OnButtonMouseLeave">
+                    <Path x:Name="RightNextIcon" Width="11" Height="19" Stretch="Uniform"
+                          Data="{StaticResource NextIcon}" Stroke="White" StrokeThickness="2.6"
+                          StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                          HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <!-- 中间：结束放映 -->
+        <Border x:Name="EndCard" Width="52" Height="52" CornerRadius="16"
+                Background="#E61C1C1E" BorderBrush="#33FFFFFF" BorderThickness="1"
+                Cursor="SizeAll"
+                MouseLeftButtonDown="OnEndCardMouseDown"
+                MouseMove="OnEndCardMouseMove"
+                MouseLeftButtonUp="OnEndCardMouseUp"
+                LostMouseCapture="OnEndCardLostMouseCapture">
+            <Border x:Name="EndShowButton" Width="44" Height="44" CornerRadius="12" Background="Transparent" Cursor="Hand"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    MouseLeftButtonDown="OnEndShowMouseDown" MouseEnter="OnButtonMouseEnter" MouseLeave="OnButtonMouseLeave">
+                <Path Data="{StaticResource EndShowIcon}" Width="21" Height="21" Stretch="Uniform"
+                      Stroke="White" StrokeThickness="1.7"
+                      StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round"
+                      HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" />
+            </Border>
+        </Border>
+    </Canvas>
+</Window>

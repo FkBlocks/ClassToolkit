@@ -1,4 +1,4 @@
-﻿using ClassToolkit.Core.Utilities;
+using ClassToolkit.Core.Utilities;
 using System.IO;
 using System.Text;
 
@@ -36,10 +36,28 @@ namespace ClassToolkit.Core.Services
             string timestamp = DateTime.Now.ToString("[yyyy-MM-dd][HH:mm:ss]");  // 时间格式
             string logFormat = $"{timestamp}[{level}][{_who}]: {message}";               // 日志格式
 
-            // 线程锁,安全
+            byte[] bytes = Encoding.UTF8.GetBytes(logFormat + Environment.NewLine);
+
+            // 多进程共用同一日志文件：共享写入并重试，避免并发写导致的 IOException 影响主流程
             lock (_fileLock)
             {
-                File.AppendAllText(logFile, logFormat + Environment.NewLine, Encoding.UTF8);
+                for (int attempt = 0; attempt < 5; attempt++)
+                {
+                    try
+                    {
+                        using var stream = new FileStream(logFile, FileMode.Append, FileAccess.Write, FileShare.ReadWrite);
+                        stream.Write(bytes, 0, bytes.Length);
+                        return;
+                    }
+                    catch (IOException)
+                    {
+                        Thread.Sleep(15);
+                    }
+                    catch
+                    {
+                        return;
+                    }
+                }
             }
 
         }

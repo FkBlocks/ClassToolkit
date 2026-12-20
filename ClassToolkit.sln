@@ -12,6 +12,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClassToolkit.VolumeControl"
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClassToolkit.Settings", "ClassToolkit.Settings\ClassToolkit.Settings.csproj", "{BD25D297-9D47-4DB9-96C0-99F79E3343CA}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "ClassToolkit.PPTService", "ClassToolkit.PPTService\ClassToolkit.PPTService.csproj", "{C4E7A1B2-5D63-4F8E-9A21-7B3D6E9F0C14}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -42,5 +44,9 @@ Global
 		{BD25D297-9D47-4DB9-96C0-99F79E3343CA}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{BD25D297-9D47-4DB9-96C0-99F79E3343CA}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{BD25D297-9D47-4DB9-96C0-99F79E3343CA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{C4E7A1B2-5D63-4F8E-9A21-7B3D6E9F0C14}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{C4E7A1B2-5D63-4F8E-9A21-7B3D6E9F0C14}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{C4E7A1B2-5D63-4F8E-9A21-7B3D6E9F0C14}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{C4E7A1B2-5D63-4F8E-9A21-7B3D6E9F0C14}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal
