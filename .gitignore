@@ -53,3 +53,7 @@ Desktop.ini
 
 # data
 data/
+
+# Packaging output
+publish/
+dist/
